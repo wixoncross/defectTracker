@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import {
   collection, onSnapshot, doc, updateDoc, setDoc, query, orderBy
 } from 'firebase/firestore';
-import { db } from './firebase';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { db, auth } from './firebase';
 import './AdminPanel.css';
 
 const ROLES = ['Admin', 'Tester/QA', 'Customer'];
@@ -39,6 +40,19 @@ function AdminPanel({ user, onBack }) {
       await updateDoc(doc(db, 'users', u.id), { disabled: !u.disabled });
     } catch (err) {
       alert('Error updating account status.');
+    } finally {
+      setSaving(prev => ({ ...prev, [u.id]: false }));
+    }
+  };
+
+  const handleResetPassword = async (u) => {
+    if (!window.confirm(`Send password reset email to ${u.email}?`)) return;
+    setSaving(prev => ({ ...prev, [u.id]: true }));
+    try {
+      await sendPasswordResetEmail(auth, u.email);
+      alert(`Password reset email sent to ${u.email}`);
+    } catch (err) {
+      alert('Error sending password reset email.');
     } finally {
       setSaving(prev => ({ ...prev, [u.id]: false }));
     }
@@ -156,13 +170,24 @@ function AdminPanel({ user, onBack }) {
                       </td>
                       <td>
                         {u.id !== user.uid && (
-                          <button
-                            className={`btn btn-small ${u.disabled ? 'btn-enable' : 'btn-disable'}`}
-                            onClick={() => handleToggleDisabled(u)}
-                            disabled={saving[u.id]}
-                          >
-                            {saving[u.id] ? '...' : (u.disabled ? 'Enable' : 'Disable')}
-                          </button>
+                          <>
+                            <button
+                              className="btn btn-small btn-warning"
+                              onClick={() => handleResetPassword(u)}
+                              disabled={saving[u.id]}
+                              style={{marginBottom: '0.25rem', width: '100%'}}
+                            >
+                              Reset Password
+                            </button>
+                            <button
+                              className={`btn btn-small ${u.disabled ? 'btn-enable' : 'btn-disable'}`}
+                              onClick={() => handleToggleDisabled(u)}
+                              disabled={saving[u.id]}
+                              style={{width: '100%'}}
+                            >
+                              {saving[u.id] ? '...' : (u.disabled ? 'Enable' : 'Disable')}
+                            </button>
+                          </>
                         )}
                         {u.id === user.uid && (
                           <span className="no-action">—</span>
